@@ -200,17 +200,31 @@ export class MascotCharacter {
       opacity: 0.45,
     });
 
-    // Contact shadow
-    const shadowGeo = new THREE.CircleGeometry(0.46, 24);
+    // Soft radial contact shadow (prevents z-fighting/flicker on tiles & rugs)
+    const sc = document.createElement('canvas');
+    sc.width = 64;
+    sc.height = 64;
+    const sctx = sc.getContext('2d');
+    const sg = sctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    sg.addColorStop(0, 'rgba(20, 16, 34, 0.34)');
+    sg.addColorStop(0.55, 'rgba(20, 16, 34, 0.16)');
+    sg.addColorStop(1, 'rgba(20, 16, 34, 0)');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 64, 64);
+    const shadowTex = new THREE.CanvasTexture(sc);
+
+    const shadowGeo = new THREE.PlaneGeometry(0.98, 0.98);
     const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x141022,
+      map: shadowTex,
       transparent: true,
-      opacity: 0.24,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     this.shadow = new THREE.Mesh(shadowGeo, shadowMat);
     this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.02;
+    this.shadow.position.y = 0.045;
     this.group.add(this.shadow);
 
     // Rounded Claude-style chunky body
@@ -934,13 +948,21 @@ export class CatPet {
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1724, roughness: 0.15 });
     const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-    // Soft shadow
+    // Soft radial shadow
     this.shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.32, 20),
-      new THREE.MeshBasicMaterial({ color: 0x141022, transparent: true, opacity: 0.22, depthWrite: false })
+      new THREE.PlaneGeometry(0.68, 0.68),
+      new THREE.MeshBasicMaterial({
+        color: 0x141022,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
     );
     this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.02;
+    this.shadow.position.y = 0.044;
     this.group.add(this.shadow);
 
     // Generous invisible touch hitbox so tapping the cat on mobile is effortless
