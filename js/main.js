@@ -30,6 +30,8 @@ const app = {
   toastTimer: null,
   loveBannerTimer: null,
   lastShownComplimentAt: 0,
+  lastShownEventId: null,
+  notifyEnabled: localStorage.getItem('cozy_home_notify_v1') === '1',
   heartbeatTimer: null,
   activeSheet: null,
   loggedIn: false,
@@ -74,9 +76,93 @@ function boostLove(amount = 4) {
 }
 
 function addFeed(text) {
+  const now = Date.now();
+  const id = `f_${now}_${Math.random().toString(36).slice(2, 6)}`;
   app.state.feed = app.state.feed || [];
-  app.state.feed.unshift({ id: `f_${Date.now()}`, text, at: Date.now() });
+  app.state.feed.unshift({ id, text, at: now });
   app.state.feed = app.state.feed.slice(0, 30);
+  // Broadcast live activity event so partner gets an instant notification!
+  app.state.lastEvent = {
+    id,
+    actor: app.role,
+    text,
+    at: now,
+  };
+  app.lastShownEventId = id;
+}
+
+async function sendSystemNotification(title, body) {
+  if (!app.notifyEnabled) return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.showNotification) {
+        await reg.showNotification(title, {
+          body,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png',
+          tag: 'cozy-home-activity',
+          renotify: true,
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: './icons/icon-192.png' });
+  } catch {}
+}
+
+function handlePartnerEvent(ev) {
+  if (!ev || !ev.id || ev.id === app.lastShownEventId) return;
+  if (ev.actor === app.role) {
+    app.lastShownEventId = ev.id;
+    return;
+  }
+  // Only notify for fresh live actions (within last 30 sec)
+  if (!ev.at || Date.now() - ev.at > 30000) {
+    app.lastShownEventId = ev.id;
+    return;
+  }
+  app.lastShownEventId = ev.id;
+  const senderName = app.state.characters[ev.actor]?.name || (ev.actor === 'him' ? 'Он' : 'Она');
+  showLoveBanner(`🔔 ${ev.text}`);
+  if (!document.hidden) {
+    cozyAudio.playPop(680);
+  }
+  sendSystemNotification(`Наш Домик 3D • ${senderName}`, ev.text);
+}
+
+function refreshNotifyButton() {
+  const btn = $('btn-notify');
+  if (!btn) return;
+  const supported = typeof Notification !== 'undefined';
+  const granted = supported && Notification.permission === 'granted' && app.notifyEnabled;
+  btn.textContent = app.notifyEnabled ? (granted ? '🔔' : '🔔') : '🔕';
+  btn.classList.toggle('active', app.notifyEnabled);
+}
+
+async function toggleNotifications() {
+  if (!app.notifyEnabled) {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {}
+    }
+    app.notifyEnabled = true;
+    localStorage.setItem('cozy_home_notify_v1', '1');
+    refreshNotifyButton();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      showToast('🔔 Уведомления включены!');
+      sendSystemNotification('Наш Домик 3D', 'Теперь ты будешь видеть, что делает половинка! 💚🩷');
+    } else {
+      showToast('🔔 Уведомления внутри приложения включены!');
+    }
+  } else {
+    app.notifyEnabled = false;
+    localStorage.setItem('cozy_home_notify_v1', '0');
+    refreshNotifyButton();
+    showToast('🔕 Системные уведомления выключены');
+  }
 }
 
 function saveAndSync(patch = {}, moveBoth = false) {
@@ -89,12 +175,14 @@ function saveAndSync(patch = {}, moveBoth = false) {
           her: { ...app.state.characters.her },
         },
         loveScore: app.state.loveScore,
+        ...(app.state.lastEvent ? { lastEvent: app.state.lastEvent } : {}),
         ...patch,
       }
     : {
         actor: app.role,
         character: { ...me },
         loveScore: app.state.loveScore,
+        ...(app.state.lastEvent ? { lastEvent: app.state.lastEvent } : {}),
         ...patch,
       };
   app.sync?.push(app.state, fullPatch);
@@ -178,7 +266,13 @@ function applyStateToScene(rawState) {
     showLoveBanner(`💌 ${senderName}: ${comp.text}`);
     if (comp.from !== app.role) {
       cozyAudio.playRomance();
+      sendSystemNotification(`💌 ${senderName}`, comp.text);
     }
+  }
+
+  // Live notification banner & OS notification for any partner activity!
+  if (state.lastEvent && app.loggedIn) {
+    handlePartnerEvent(state.lastEvent);
   }
 
   refreshHUD();
@@ -1873,8 +1967,10 @@ async function enterApartment(role, roomCode, displayName) {
 
   applyStateToScene(app.state);
   app.loggedIn = true;
+  app.lastShownEventId = app.state.lastEvent?.id || null;
   app.lastPlayerRoom = detectRoomAt(me.x, me.z);
   app.scene.setFollowRole(app.role);
+  refreshNotifyButton();
   saveAndSync();
 
   $('login-screen').classList.add('hidden');
@@ -1926,7 +2022,9 @@ function setupUI() {
   };
 
   $('btn-account').onclick = openProfileSheet;
+  $('btn-notify').onclick = toggleNotifications;
   $('btn-light').onclick = cycleLighting;
+  refreshNotifyButton();
   $('btn-music').onclick = toggleMusic;
   $('btn-install').onclick = openInstallSheet;
   $('btn-phone-fab').onclick = () => togglePhone();
