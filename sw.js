@@ -1,4 +1,4 @@
-const CACHE_NAME = 'our-cozy-home-v14';
+const CACHE_NAME = 'our-cozy-home-v15';
 const APP_SHELL = [
   './',
   './index.html',
@@ -47,5 +47,17 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length > 0) {
+        return clients[0].focus();
+      }
+      return self.clients.openWindow('./');
+    })
   );
 });
