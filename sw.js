@@ -1,4 +1,4 @@
-const CACHE_NAME = 'our-cozy-home-v13';
+const CACHE_NAME = 'our-cozy-home-v14';
 const APP_SHELL = [
   './',
   './index.html',
