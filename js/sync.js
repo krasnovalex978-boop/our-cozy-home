@@ -146,6 +146,7 @@ export class SyncClient {
       'loveScore',
       'anniversaryDate',
       'lastCompliment',
+      'lastEvent',
     ];
     for (const k of keys) {
       if (k in patch) out[k] = patch[k];
