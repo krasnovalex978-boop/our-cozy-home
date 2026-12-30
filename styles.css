@@ -15,6 +15,7 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -31,7 +32,9 @@ html, body {
 }
 
 input, textarea {
+  -webkit-user-select: text;
   user-select: text;
+  touch-action: manipulation;
 }
 
 #scene-container {
