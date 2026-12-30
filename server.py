@@ -57,7 +57,7 @@ def merge_state(existing: dict | None, incoming: dict, patch: dict | None) -> di
         for key in (
             "lighting", "plants", "notes", "feed",
             "tvPlaying", "tvMode", "tvReelIndex", "vinylPlaying", "sharedLinks",
-            "candleLit", "floorLampOn", "bedLampOn", "mealType", "mealCustomName", "hasBouquet", "treeLightsOn", "gifts", "cat", "loveScore", "anniversaryDate", "lastCompliment"
+            "candleLit", "floorLampOn", "bedLampOn", "mealType", "mealCustomName", "hasBouquet", "treeLightsOn", "gifts", "cat", "loveScore", "anniversaryDate", "lastCompliment", "lastEvent"
         ):
             if key in patch:
                 merged[key] = patch[key]
