@@ -286,7 +286,9 @@ export class ApartmentScene {
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0007;
+    this.sunLight.shadow.bias = -0.0003;
+    this.sunLight.shadow.normalBias = 0.045;
+    this.sunLight.shadow.radius = 3;
     this.scene.add(this.sunLight);
 
     // Living floor lamp
