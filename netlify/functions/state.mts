@@ -43,6 +43,7 @@ function mergeState(existing: any, incoming: any, patch: any) {
       "loveScore",
       "anniversaryDate",
       "lastCompliment",
+      "lastEvent",
     ];
     for (const k of keys) {
       if (k in patch) merged[k] = patch[k];
