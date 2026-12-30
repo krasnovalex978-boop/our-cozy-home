@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1b2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Наш Домик" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Наш Домик 3D — Квартира для двоих</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="scene-container"></div>
+
+  <!-- Projected 2D Labels & Speech Bubbles over 3D Characters -->
+  <div id="world-overlay">
+    <div id="label-him" class="char-floating">
+      <div class="speech-bubble hidden" id="bubble-him"></div>
+      <div class="char-pill him">
+        <span class="dot" id="dot-him"></span>
+        <span id="name-tag-him">Он</span>
+      </div>
+    </div>
+    <div id="label-her" class="char-floating">
+      <div class="speech-bubble hidden" id="bubble-her"></div>
+      <div class="char-pill her">
+        <span class="dot" id="dot-her"></span>
+        <span id="name-tag-her">Она</span>
+      </div>
+    </div>
+    <div id="label-cat" class="char-floating">
+      <div class="speech-bubble hidden" id="bubble-cat"></div>
+      <button class="char-pill cat clickable-pill" id="btn-cat-label" type="button">
+        <span>🐱</span>
+        <span id="name-tag-cat">Мурка</span>
+      </button>
+    </div>
+    <div id="label-tree-gift" class="char-floating hidden">
+      <button class="gift-world-badge clickable-pill" id="btn-tree-gift-badge" type="button">🎁 Подарок!</button>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header id="top-hud" class="hidden">
+    <div class="hud-left">
+      <button id="btn-account" class="glass-pill profile-pill" title="Профиль и гардероб">
+        <span class="avatar-dot" id="hud-my-dot"></span>
+        <div class="profile-meta">
+          <span id="hud-my-name">Он</span>
+          <small id="hud-room-badge">HOME2</small>
+        </div>
+      </button>
+    </div>
+
+    <div class="hud-center">
+      <div class="glass-pill partner-status" id="partner-status-pill">
+        <span class="dot" id="partner-online-dot"></span>
+        <span id="partner-status-text">Она: в квартире</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="btn-camera" class="glass-icon-btn" title="Вид сверху / 3D">📐</button>
+      <button id="btn-light" class="glass-icon-btn" title="Свет и атмосфера">🌇</button>
+      <button id="btn-music" class="glass-icon-btn" title="Lo-Fi винил">🎵</button>
+      <button id="btn-install" class="glass-icon-btn" title="Установить как приложение">📲</button>
+    </div>
+  </header>
+
+  <!-- Quick Room Jump Strip -->
+  <div id="room-strip" class="room-strip hidden">
+    <button class="room-chip active" data-room="all">🏡 Вся</button>
+    <button class="room-chip" data-room="bedroom">🛏️ Спальня</button>
+    <button class="room-chip" data-room="living">🛋️ Гостиная</button>
+    <button class="room-chip" data-room="kitchen">🍽️ Кухня</button>
+    <button class="room-chip" data-room="study">💻 Кабинет</button>
+    <button class="room-chip" data-room="bathroom">🛁 Ванная</button>
+  </div>
+
+  <!-- Unopened Gift Alert Pill -->
+  <button id="gift-alert-pill" class="gift-alert-pill hidden" type="button"></button>
+
+  <!-- Romantic Compliment Banner -->
+  <div id="love-banner" class="love-banner hidden"></div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bottom Action Bar -->
+  <nav id="bottom-dock" class="hidden">
+    <button class="dock-btn highlight-romance" data-action="romance">
+      <span class="dock-ico">❤️</span>
+      <span>Романтика</span>
+    </button>
+    <button class="dock-btn" data-action="reels">
+      <span class="dock-ico">🎬</span>
+      <span>Кино/Рилс</span>
+    </button>
+    <button class="dock-btn" data-action="kitchen">
+      <span class="dock-ico">🍽️</span>
+      <span>Кухня</span>
+    </button>
+    <button class="dock-btn" data-action="bathroom">
+      <span class="dock-ico">🛁</span>
+      <span>Ванная</span>
+    </button>
+    <button class="dock-btn" data-action="home">
+      <span class="dock-ico">🏡</span>
+      <span>Дела</span>
+    </button>
+    <button class="dock-btn" data-action="reactions">
+      <span class="dock-ico">💬</span>
+      <span>Эмоции</span>
+    </button>
+  </nav>
+
+  <!-- Floating 1-tap Phone & Cat Quick Buttons -->
+  <button id="btn-phone-fab" class="side-fab phone-fab hidden" title="Телефон / Рилсы">📱</button>
+  <button id="btn-cat-fab" class="side-fab cat-fab hidden" title="Кошка Мурка">🐱</button>
+
+  <!-- Quick Reactions Popover -->
+  <div id="reactions-bar" class="reactions-bar hidden"></div>
+
+  <!-- Account Login / Welcome Screen -->
+  <div id="login-screen" class="modal-backdrop">
+    <div class="login-card">
+      <div class="login-logo">🏡</div>
+      <h1>Наш Домик 3D</h1>
+      <p class="login-sub">Наша 3D-квартира для двоих</p>
+
+      <div class="field-group">
+        <label for="input-room-code">Код квартиры</label>
+        <input id="input-room-code" type="text" maxlength="16" value="HOME2" placeholder="HOME2" autocomplete="off" />
+      </div>
+
+      <div class="role-picker">
+        <button class="role-card active" data-role="him" id="pick-him">
+          <div class="mascot-preview green">
+            <span class="m-arm l"></span>
+            <span class="m-arm r"></span>
+            <span class="m-eye l"></span>
+            <span class="m-eye r"></span>
+            <span class="m-legs"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <strong>Он (Зелёный)</strong>
+          <small>Аккаунт №1</small>
+        </button>
+
+        <button class="role-card" data-role="her" id="pick-her">
+          <div class="mascot-preview pink">
+            <span class="m-arm l"></span>
+            <span class="m-arm r"></span>
+            <span class="m-eye l"></span>
+            <span class="m-eye r"></span>
+            <span class="m-legs"><i></i><i></i><i></i><i></i></span>
+          </div>
+          <strong>Она (Розовая)</strong>
+          <small>Аккаунт №2</small>
+        </button>
+      </div>
+
+      <div class="field-group">
+        <label for="input-display-name">Имя</label>
+        <input id="input-display-name" type="text" maxlength="18" placeholder="Саша / Аня" autocomplete="off" />
+      </div>
+
+      <button id="btn-enter-home" class="primary-btn">Войти ✨</button>
+    </div>
+  </div>
+
+  <!-- Generic Bottom Sheet Modal -->
+  <div id="sheet-backdrop" class="modal-backdrop hidden">
+    <div class="sheet-card">
+      <div class="sheet-header">
+        <h2 id="sheet-title">Заголовок</h2>
+        <button id="sheet-close" class="close-btn" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
