@@ -276,14 +276,23 @@ function applyStateToScene(rawState) {
   }
 
   refreshHUD();
+  // Never wipe/rebuild an open sheet while the user is typing in an input (especially on iPhone!)
+  const activeEl = document.activeElement;
+  const sheetBody = $('sheet-body');
+  const isTypingInSheet = Boolean(
+    activeEl &&
+    sheetBody &&
+    sheetBody.contains(activeEl) &&
+    (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')
+  );
   if (app.activeSheet === 'plants') renderPlantsSheet();
-  if (app.activeSheet === 'fridge') renderFridgeSheet();
-  if (app.activeSheet === 'reels') renderReelsSheet();
-  if (app.activeSheet === 'romance') renderRomanceSheet();
-  if (app.activeSheet === 'kitchen') renderKitchenSheet();
-  if (app.activeSheet === 'cat') renderCatSheet();
-  if (app.activeSheet === 'tree') renderTreeSheet();
-  if (app.activeSheet === 'home') openHomeHubSheet();
+  if (app.activeSheet === 'fridge') renderFridgeSheet(true);
+  if (app.activeSheet === 'reels' && !isTypingInSheet) renderReelsSheet();
+  if (app.activeSheet === 'romance' && !isTypingInSheet) renderRomanceSheet();
+  if (app.activeSheet === 'kitchen' && !isTypingInSheet) renderKitchenSheet();
+  if (app.activeSheet === 'cat' && !isTypingInSheet) renderCatSheet();
+  if (app.activeSheet === 'tree' && !isTypingInSheet) renderTreeSheet();
+  if (app.activeSheet === 'home' && !isTypingInSheet) openHomeHubSheet();
 }
 
 function refreshHUD() {
@@ -1760,35 +1769,46 @@ function openReelsSheet() {
   renderReelsSheet();
 }
 
-function renderFridgeSheet() {
+function renderFridgeSheet(preserveInput = false) {
   const body = $('sheet-body');
   const notes = app.state.notes || [];
-  body.innerHTML = `
-    <form class="note-form" id="note-form">
-      <input type="text" id="note-input" maxlength="120" placeholder="Новая записка..." required />
-      <button type="submit" class="secondary-btn">➕</button>
-    </form>
-    <div id="notes-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-    <div style="margin-top:4px;font-size:12px;font-weight:700;color:var(--muted);">📜 События</div>
-    <div id="feed-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-  `;
+  let form = body.querySelector('#note-form');
 
-  body.querySelector('#note-form').onsubmit = (e) => {
-    e.preventDefault();
-    const text = body.querySelector('#note-input').value.trim();
-    if (!text) return;
-    app.state.notes = app.state.notes || [];
-    app.state.notes.unshift({ id: `n_${Date.now()}`, author: app.role, text, createdAt: Date.now() });
-    app.state.notes = app.state.notes.slice(0, 20);
-    app.scene.updateFridgeNotesVisual(app.state.notes);
-    boostLove(3);
-    cozyAudio.playPop(620);
-    addFeed(`${app.state.characters[app.role].name} оставил(а) записку на холодильнике 📝`);
-    saveAndSync({ notes: app.state.notes, feed: app.state.feed });
-    renderFridgeSheet();
-  };
+  // Only build the form once so remote updates NEVER wipe what you are typing or close the iPhone keyboard!
+  if (!preserveInput || !form) {
+    const prevValue = body.querySelector('#note-input')?.value || '';
+    body.innerHTML = `
+      <form class="note-form" id="note-form">
+        <input type="text" id="note-input" maxlength="120" placeholder="Новая записка..." required />
+        <button type="submit" class="secondary-btn">➕</button>
+      </form>
+      <div id="notes-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="margin-top:4px;font-size:12px;font-weight:700;color:var(--muted);">📜 События</div>
+      <div id="feed-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    `;
+    const input = body.querySelector('#note-input');
+    if (prevValue) input.value = prevValue;
+
+    form = body.querySelector('#note-form');
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      app.state.notes = app.state.notes || [];
+      app.state.notes.unshift({ id: `n_${Date.now()}`, author: app.role, text, createdAt: Date.now() });
+      app.state.notes = app.state.notes.slice(0, 20);
+      app.scene.updateFridgeNotesVisual(app.state.notes);
+      boostLove(3);
+      cozyAudio.playPop(620);
+      input.value = '';
+      addFeed(`${app.state.characters[app.role].name} оставил(а) записку на холодильнике 📝`);
+      saveAndSync({ notes: app.state.notes, feed: app.state.feed });
+      renderFridgeSheet(true);
+    };
+  }
 
   const list = body.querySelector('#notes-list');
+  list.innerHTML = '';
   notes.forEach((n) => {
     const el = document.createElement('div');
     el.className = 'note-item';
@@ -1804,12 +1824,13 @@ function renderFridgeSheet() {
       app.state.notes = app.state.notes.filter((x) => x.id !== n.id);
       app.scene.updateFridgeNotesVisual(app.state.notes);
       saveAndSync({ notes: app.state.notes });
-      renderFridgeSheet();
+      renderFridgeSheet(true);
     };
     list.appendChild(el);
   });
 
   const feedEl = body.querySelector('#feed-list');
+  feedEl.innerHTML = '';
   (app.state.feed || []).slice(0, 10).forEach((f) => {
     const d = document.createElement('div');
     d.className = 'feed-item';
